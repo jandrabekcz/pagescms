@@ -1,5 +1,6 @@
 {
   "name": "pagescms",
+  "keep_vars": true,
   "main": "pagescms/server-entry",
   "compatibility_date": "2026-08-20",
   "compatibility_flags": [

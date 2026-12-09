@@ -24,7 +24,7 @@ npm run build
 npm run deploy
 ```
 
-For Git-based deployment, connect this repository to Cloudflare Workers Builds. Set the build command to `npm run build` and the deploy command to `npm run deploy`. Database migrations are a separate step and do not run automatically during builds.
+For Git-based deployment, connect this repository to Cloudflare Workers Builds. Set the build command to `npm run build` and the deploy command to `npm run deploy`. Database migrations are a separate step and do not run automatically during builds. The Wrangler configuration preserves variables managed in the Cloudflare dashboard on deployment; continue to store secrets there, not in Git.
 
 For a local build and a deployment check without uploading:
 
