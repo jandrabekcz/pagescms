@@ -22,7 +22,7 @@ const bundle = await build({
   }],
 })
 const source = Buffer.from(bundle.outputFiles[0].contents).toString('base64')
-const { createInvitation, createReset } = await import(`data:text/javascript;base64,${source}`)
+const { createInvitation, createReset, listInvitations } = await import(`data:text/javascript;base64,${source}`)
 const sqlite = new DatabaseSync(':memory:')
 sqlite.exec(`
   CREATE TABLE user(id TEXT PRIMARY KEY, email TEXT NOT NULL, email_verified INTEGER NOT NULL);
@@ -36,6 +36,7 @@ const database = {
     return { bind(...args) {
       return {
         first: async () => sqlite.prepare(sql).get(...args) ?? null,
+        all: async () => ({ results: sqlite.prepare(sql).all(...args) }),
         run: async () => ({ meta: { changes: Number(sqlite.prepare(sql).run(...args).changes) } }),
         execute: () => ({ meta: { changes: Number(sqlite.prepare(sql).run(...args).changes) } }),
       }
@@ -71,6 +72,12 @@ const initialToken = tokenOf((await response.json()).url)
 assert.ok(initialToken)
 assert.ok(sqlite.prepare('SELECT 1 FROM password_collaborator_invite WHERE token_hash = ?').get(hash(initialToken)))
 assert.equal(sqlite.prepare('SELECT 1 FROM password_collaborator_invite WHERE token_hash = ?').get(initialToken), undefined)
+sqlite.prepare('INSERT INTO collaborator(repo_id,email,pending) VALUES(?,?,0)').run(999, 'other@example.test')
+const otherId = sqlite.prepare('SELECT id FROM collaborator WHERE email = ?').get('other@example.test').id
+sqlite.prepare('INSERT INTO password_collaborator_invite VALUES(?,?,?,?)').run('other-hash', otherId, Date.now() - 1, Date.now())
+let listed = await (await listInvitations(context, database)).json()
+assert.deepEqual(listed.map((item) => item.email), ['new@example.test'])
+assert.equal(JSON.stringify(listed).includes(hash(initialToken)), false)
 
 response = await createInvitation(request('new@example.test'), context, database)
 assert.equal(response.status, 200)
@@ -78,6 +85,9 @@ const renewedToken = tokenOf((await response.json()).url)
 assert.notEqual(renewedToken, initialToken)
 assert.equal(sqlite.prepare('SELECT 1 FROM password_collaborator_invite WHERE token_hash = ?').get(hash(initialToken)), undefined)
 assert.ok(sqlite.prepare('SELECT 1 FROM password_collaborator_invite WHERE token_hash = ?').get(hash(renewedToken)))
+sqlite.prepare('UPDATE password_collaborator_invite SET expires_at = 1 WHERE token_hash = ?').run(hash(renewedToken))
+listed = await (await listInvitations(context, database)).json()
+assert.equal(listed[0].expiresAt, 1, 'expired invitations remain recoverable')
 
 sqlite.prepare('INSERT INTO user VALUES(?,?,1)').run('member', 'member@example.test')
 sqlite.prepare('INSERT INTO account VALUES(?,?,?,?)').run('cred', 'member', 'member', 'credential')

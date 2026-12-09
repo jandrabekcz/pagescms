@@ -223,6 +223,16 @@ export async function createInvitation(request: Request, context: PluginRequestC
   })
 }
 
+export async function listInvitations(context: PluginRequestContext, database: D1) {
+  if (!context.user || !context.repository) return new Response('Access denied', { status: 403 })
+  const result = await database.prepare(`SELECT c.email, max(i.expires_at) AS expiresAt
+    FROM collaborator c JOIN password_collaborator_invite i ON i.collaborator_id = c.id
+    WHERE c.repo_id = ? AND c.user_id IS NULL AND c.pending = 0
+    GROUP BY c.id, c.email ORDER BY lower(c.email)`)
+    .bind(context.repository.repoId).all()
+  return Response.json(result.results, { headers: { 'cache-control': 'no-store' } })
+}
+
 export default function passwordCollaboratorsServer(): ServerPlugin {
   return {
     id,
@@ -231,6 +241,9 @@ export default function passwordCollaboratorsServer(): ServerPlugin {
       return {
         auth: { plugins: [passwordAuth(env.DATABASE, env.BETTER_AUTH_URL)] },
         routes: [{
+          method: 'GET', path: 'invitations', access: 'manager',
+          handle: (_request, context) => listInvitations(context, env.DATABASE),
+        }, {
           method: 'POST', path: 'invite', access: 'manager',
           handle: (request, context) => createInvitation(request, context, env.DATABASE),
         }, {

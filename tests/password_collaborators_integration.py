@@ -31,6 +31,12 @@ def check(test,actual,expected):
  print(test, actual[0], 'PASS' if actual[0] == expected else 'FAIL')
  assert actual[0]==expected
 check('disabled public signup',call('/api/auth/sign-up/email',{'name':'Attack','email':'attack@example.test','password':'AttackPassword123'}),400)
+try:
+ urllib.request.urlopen(base+'/api/plugins/password-collaborators/invitations?owner=owner&repo=repo&branch=main')
+ raise AssertionError('Invitation list was available without a session')
+except urllib.error.HTTPError as error:
+ assert error.code == 401, error.code
+ print('invitation list requires manager session 401 PASS')
 check('invitation requires manager session',call('/api/plugins/password-collaborators/invite?owner=owner&repo=repo&branch=main',{'email':'attack@example.test'}),401)
 check('reset issuance requires manager session',call('/api/plugins/password-collaborators/reset?owner=owner&repo=repo&branch=main',{'email':'new-person@example.test'}),401)
 check('wrong origin',call('/api/auth/password-collaborators/activate',{'token':tokens['a'],'name':'Test','password':'MyExamplePassword123'},'https://evil.example'),403)

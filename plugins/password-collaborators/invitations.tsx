@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { RepositoryPageProps } from 'pagescms/plugins/client'
 
 export default function PasswordInvitations({ accountId, owner, repo, branch, repoId }: RepositoryPageProps) {
@@ -12,9 +12,25 @@ export default function PasswordInvitations({ accountId, owner, repo, branch, re
   const [resetUrl, setResetUrl] = useState('')
   const [resetPending, setResetPending] = useState(false)
   const [resetError, setResetError] = useState('')
+  const [invitations, setInvitations] = useState<{ email: string; expiresAt: number }[]>([])
+  const [listError, setListError] = useState('')
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault()
+  const loadInvitations = useCallback(async () => {
+    try {
+      const params = new URLSearchParams({ owner, repo, branch })
+      if (repoId) params.set('repoId', repoId)
+      const response = await fetch(`/api/plugins/password-collaborators/invitations?${params}`, {
+        credentials: 'same-origin', headers: { 'x-pagescms-account': accountId },
+      })
+      if (!response.ok) throw new Error()
+      setInvitations(await response.json() as { email: string; expiresAt: number }[])
+      setListError('')
+    } catch { setListError('Přehled pozvánek se nepodařilo načíst.') }
+  }, [accountId, owner, repo, branch, repoId])
+
+  useEffect(() => { void loadInvitations() }, [loadInvitations])
+
+  async function createInvitation(targetEmail: string) {
     setError(''); setUrl(''); setCopied(false); setPending(true)
     try {
       const params = new URLSearchParams({ owner, repo, branch })
@@ -22,15 +38,21 @@ export default function PasswordInvitations({ accountId, owner, repo, branch, re
       const response = await fetch(`/api/plugins/password-collaborators/invite?${params}`, {
         method: 'POST', credentials: 'same-origin',
         headers: { 'content-type': 'application/json', 'x-pagescms-account': accountId },
-        body: JSON.stringify({ email: email.trim() }),
+        body: JSON.stringify({ email: targetEmail.trim() }),
       })
-      const result = await response.json() as { url?: string; alreadyRegistered?: boolean; error?: string }
+      const result = await response.json().catch(() => ({})) as { url?: string; alreadyRegistered?: boolean; error?: string }
       if (!response.ok || !result.url) throw new Error(result.error || 'Pozvánku se nepodařilo vytvořit.')
       setUrl(result.url)
       setExisting(Boolean(result.alreadyRegistered))
       setEmail('')
+      await loadInvitations()
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Pozvánku se nepodařilo vytvořit.') }
     finally { setPending(false) }
+  }
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault()
+    void createInvitation(email)
   }
 
   async function reset(event: React.FormEvent) {
@@ -64,6 +86,16 @@ export default function PasswordInvitations({ accountId, owner, repo, branch, re
       <input className="w-full rounded border p-2 text-sm" readOnly value={url} onFocus={(event) => event.currentTarget.select()} />
       <button type="button" className="rounded border px-3 py-2 text-sm" onClick={async () => { try { await navigator.clipboard.writeText(url); setCopied(true) } catch { setError('Odkaz označ a zkopíruj ručně.') } }}>{copied ? 'Zkopírováno' : 'Kopírovat odkaz'}</button>
     </div>}
+    <div className="space-y-3 border-t pt-5">
+      <h2 className="text-lg font-semibold">Nevyužité pozvánky</h2>
+      <p className="text-sm text-muted-foreground">Pokud odkaz ztratíš nebo vyprší, vytvoř nový. Předchozí odkaz tím přestane fungovat.</p>
+      {listError && <p role="alert" className="text-sm text-red-600">{listError}</p>}
+      {!listError && invitations.length === 0 && <p className="text-sm text-muted-foreground">Zatím tu nejsou žádné nevyužité pozvánky.</p>}
+      {invitations.map((invite) => <div key={invite.email} className="flex flex-wrap items-center justify-between gap-3 rounded border p-3">
+        <div><p className="text-sm font-medium">{invite.email}</p><p className="text-sm text-muted-foreground">{invite.expiresAt <= Date.now() ? 'Platnost vypršela' : `Platí do ${new Date(invite.expiresAt).toLocaleString('cs-CZ')}`}</p></div>
+        <button type="button" className="rounded border px-3 py-2 text-sm disabled:opacity-50" disabled={pending} onClick={() => void createInvitation(invite.email)}>Vytvořit nový odkaz</button>
+      </div>)}
+    </div>
     <div className="space-y-3 border-t pt-5">
       <h2 className="text-lg font-semibold">Obnovení hesla</h2>
       <p className="text-sm text-muted-foreground">Správce instance může vytvořit jednorázový odkaz platný hodinu. Změna hesla odhlásí stávající relace účtu.</p>

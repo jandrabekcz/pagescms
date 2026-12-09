@@ -6,7 +6,7 @@ The previous Pages CMS 2.x application remains in Git history and the `feature/m
 
 ## Manual collaborator access
 
-In a repository's Admin menu, open **Pozvánky heslem**. Enter the collaborator's email and copy the one-time invitation link. Share it directly with the intended recipient; no email provider is required. The link expires after 24 hours. Entering the same email again rotates an unused or expired invitation. Existing accounts keep their existing sign-in method and receive a project link instead; an invitation never sets or replaces their password.
+In a repository's Admin menu, open **Pozvánky heslem**. Enter the collaborator's email and copy the one-time invitation link. Share it directly with the intended recipient; no email provider is required. The link expires after 24 hours. Unused and expired invitations are listed on the same page; use **Vytvořit nový odkaz** to replace a lost or expired link. The previous link stops working. Existing accounts keep their existing sign-in method and receive a project link instead; an invitation never sets or replaces their password.
 
 For a collaborator who already has a password account, an instance administrator listed in `ADMIN_EMAILS` can create a manual reset link on the same page. This requires both instance-administrator status and manager access to the repository. The newest reset link expires after one hour and invalidates earlier reset links for that account. Resetting the password deletes existing sessions; the core's signed session cache can continue to accept an already cached session for up to `SESSION_CACHE_SECONDS` (60 seconds by default).
 
