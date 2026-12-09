@@ -2,7 +2,17 @@
 
 Self-hosted Pages CMS 3.2.0 using the official Cloudflare Workers starter. Site content remains in GitHub; application data is stored in Cloudflare D1.
 
-The previous Pages CMS 2.x application and its custom collaborator password invitations remain in Git history and the `feature/manual-password-collaborators` branch. The custom invitation flow has not yet been ported to 3.x.
+The previous Pages CMS 2.x application remains in Git history and the `feature/manual-password-collaborators` branch. This deployment includes a separately maintained 3.x plugin for manual collaborator invitations and password resets.
+
+## Manual collaborator access
+
+In a repository's Admin menu, open **Pozvánky heslem**. Enter the collaborator's email and copy the one-time invitation link. Share it directly with the intended recipient; no email provider is required. The link expires after 24 hours. Entering the same email again rotates an unused or expired invitation. Existing accounts keep their existing sign-in method and receive a project link instead; an invitation never sets or replaces their password.
+
+For a collaborator who already has a password account, an instance administrator listed in `ADMIN_EMAILS` can create a manual reset link on the same page. This requires both instance-administrator status and manager access to the repository. The newest reset link expires after one hour and invalidates earlier reset links for that account. Resetting the password deletes existing sessions; the core's signed session cache can continue to accept an already cached session for up to `SESSION_CACHE_SECONDS` (60 seconds by default).
+
+Public password signup is disabled. Invitation and reset tokens are stored as hashes, expire and can be used once; passwords are hashed with Better Auth. Collaborator removal remains available on the original Collaborators page. Treat links as credentials and share them only with the intended recipient.
+
+The plugin has its own D1 migrations. Run them before deploying a version that adds or changes them. Future Pages CMS upgrades require a backup, compatibility review, and testing the plugin with the target version; follow that version's migration order rather than assuming every upgrade migrates before deployment.
 
 ## Setup
 
@@ -32,5 +42,7 @@ For a local build and a deployment check without uploading:
 npm run build
 npm run deploy:dry-run
 ```
+
+With dependencies installed, `npm run test:password:manager` checks invitation and reset management against isolated SQLite. `npm run test:password:integration` starts a temporary local D1 Worker on port 3000 and checks account activation, sign-in, resets and authorization. It creates only temporary test data.
 
 The D1 database, runtime secrets, GitHub App and public URL must be configured before the deployed app is usable. The build output may include local secrets; do not commit or share `dist/`.

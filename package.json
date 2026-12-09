@@ -13,13 +13,17 @@
     "setup:github-app": "pagescms-setup-github-app",
     "migrate:2x": "pagescms-collaborators migrate-2x",
     "migrate:remote": "pagescms migrate --remote",
+    "test:password:manager": "node tests/password-collaborators-manager.test.mjs",
+    "test:password:integration": "bash tests/run-password-collaborators.sh",
     "deploy:dry-run": "wrangler deploy --dry-run",
     "deploy": "wrangler deploy"
   },
   "dependencies": {
+    "better-auth": "1.7.25",
     "pagescms": "3.2.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
   },
   "overrides": {
     "@tiptap/extension-bubble-menu": "3.31.3",
@@ -32,6 +36,7 @@
     }
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "wrangler": "4.162.0"
   }
 }
